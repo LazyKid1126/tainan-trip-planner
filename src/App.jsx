@@ -21,6 +21,7 @@ import {
   ensureAnonymousSession,
   insertProposal,
   joinTrip,
+  leaveAnonymousSession,
   loadTrip,
   saveAvailability,
   saveDurationVote,
@@ -191,6 +192,17 @@ export function App() {
     }
   }
 
+  async function leaveTrip() {
+    try {
+      if (isSupabaseConfigured) await leaveAnonymousSession();
+    } finally {
+      sessionStorage.removeItem(joinedStorageKey);
+      sessionStorage.removeItem(nicknameStorageKey);
+      setRemoteTripId(null);
+      setJoined(false);
+    }
+  }
+
   function resetDemo() {
     setMembers(clone(demoMembers));
     setAvailability(clone(demoAvailability));
@@ -215,6 +227,7 @@ export function App() {
         </nav>
         <div className="topbar-actions">
           <div className="trip-code"><span>旅行邀請碼</span><strong>{activeTrip.inviteCode}</strong></div>
+          {isSupabaseConfigured && <button className="leave-button" onClick={leaveTrip} type="button">切換暱稱</button>}
           <button className="share-button" onClick={shareTrip} type="button">分享邀請</button>
         </div>
       </header>

@@ -33,6 +33,12 @@ export async function ensureAnonymousSession() {
   return data.session;
 }
 
+export async function leaveAnonymousSession() {
+  const client = assertClient();
+  const { error } = await client.auth.signOut({ scope: "local" });
+  throwIfError(error);
+}
+
 export async function joinTrip(inviteCode, displayName) {
   const client = assertClient();
   const { data, error } = await client.rpc("join_trip", { p_invite_code: inviteCode, p_display_name: displayName });
