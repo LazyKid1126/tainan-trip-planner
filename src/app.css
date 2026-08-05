@@ -108,6 +108,11 @@ select:focus, input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba
 .proposal-copy { min-height: 48px; color: var(--muted); font-size: 13px; line-height: 1.75; }
 .reference-links { display: flex; flex-wrap: wrap; gap: 7px; }
 .reference-links a { border-bottom: 1px solid currentColor; color: var(--blue); font-size: 11px; text-decoration: none; }
+.dependency-note { display: flex; align-items: center; gap: 8px; margin: 12px 0; padding: 9px 11px; color: #eef4ed; background: var(--green); font-size: 11px; }
+.dependency-note strong { flex: none; color: #f2d8a1; }.dependency-note span { line-height: 1.5; }
+.stance-card { display: flex; align-items: center; gap: 15px; min-height: 132px; margin-top: 18px; padding: 18px; background: var(--paper-deep); }
+.stance-card > span { display: grid; place-items: center; flex: 0 0 48px; width: 48px; height: 48px; border: 2px solid currentColor; border-radius: 50%; color: var(--blue); font-size: 23px; }
+.stance-card.opt_out > span { color: var(--red); }.stance-card h3 { margin: 0 0 5px; }.stance-card p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .vote-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 20px 0; }
 .vote-actions button { border: 1px solid var(--red); padding: 9px 13px; color: var(--red); background: transparent; cursor: pointer; font-weight: 800; }
 .vote-actions button.voted { color: white; background: var(--red); }
@@ -117,6 +122,7 @@ select:focus, input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba
 .mini-results i { overflow: hidden; height: 5px; background: var(--paper-deep); }
 .mini-results i b { display: block; height: 100%; background: var(--gold); }
 .mini-results strong { color: var(--ink); text-align: right; }
+.mini-results .muted-result { opacity: .68; }.mini-results .danger-result i b { background: var(--red); }
 .source-policy, .logic-note { margin: 20px 0 0; padding: 13px 15px; border-left: 3px solid var(--gold); color: var(--muted); background: #f3ead7; font-size: 12px; line-height: 1.7; }
 .proposal-form { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 0 0 24px; border: 1px dashed var(--red); padding: 20px; background: #fff9ee; }
 .proposal-form .wide { grid-column: span 2; }
@@ -148,6 +154,7 @@ select:focus, input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba
 .day-plan li a, .day-plan li > div > strong { display: block; font-family: "Noto Serif TC", serif; font-size: 17px; font-weight: 800; text-decoration: none; }
 .day-plan li a:hover { color: var(--red); }
 .day-plan li small { display: block; margin-top: 4px; color: var(--muted); }
+.day-plan li .bundle-link { display: inline-block; margin-top: 7px; border: 1px solid var(--green); padding: 4px 7px; color: var(--green); font-family: "Noto Sans TC", sans-serif; font-size: 10px; }
 
 .budget-summary { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .budget-summary > div:not(.budget-meter) { padding: 22px; color: white; background: var(--ink); }

@@ -15,6 +15,7 @@ import {
   demoTrip,
 } from "./data/demoTrip.js";
 import { isSupabaseConfigured } from "./lib/supabase.js";
+import { preferenceKey } from "./lib/budget.js";
 import {
   createTripAndSeed,
   ensureAnonymousSession,
@@ -33,12 +34,15 @@ const tabs = [
   { id: "votes", label: "投票" },
   { id: "budget", label: "預算" },
 ];
+const demoStorageKey = "tainan-together-demo-v3";
+const joinedStorageKey = "tainan-together-joined-v3";
+const nicknameStorageKey = "tainan-together-nickname-v3";
 
 function clone(value) { return JSON.parse(JSON.stringify(value)); }
 
 function readDemoState() {
   try {
-    const stored = localStorage.getItem("tainan-together-demo-v2");
+    const stored = localStorage.getItem(demoStorageKey);
     return stored ? JSON.parse(stored) : null;
   } catch { return null; }
 }
@@ -46,7 +50,7 @@ function readDemoState() {
 export function App() {
   const inviteCodeFromUrl = useMemo(() => new URLSearchParams(window.location.search).get("trip")?.trim().toUpperCase() || demoTrip.inviteCode, []);
   const saved = useMemo(() => isSupabaseConfigured ? null : readDemoState(), []);
-  const [joined, setJoined] = useState(() => !isSupabaseConfigured && sessionStorage.getItem("tainan-together-joined") === "1");
+  const [joined, setJoined] = useState(() => !isSupabaseConfigured && sessionStorage.getItem(joinedStorageKey) === "1");
   const [remoteTripId, setRemoteTripId] = useState(null);
   const [activeTrip, setActiveTrip] = useState({ ...demoTrip, inviteCode: inviteCodeFromUrl });
   const [dates, setDates] = useState(clone(demoDates));
@@ -65,7 +69,7 @@ export function App() {
 
   useEffect(() => {
     if (isSupabaseConfigured) return;
-    localStorage.setItem("tainan-together-demo-v2", JSON.stringify({ members, availability, durationVotes, proposals, proposalVotes }));
+    localStorage.setItem(demoStorageKey, JSON.stringify({ members, availability, durationVotes, proposals, proposalVotes }));
   }, [members, availability, durationVotes, proposals, proposalVotes]);
 
   useEffect(() => {
@@ -90,9 +94,9 @@ export function App() {
 
   useEffect(() => {
     if (!isSupabaseConfigured) return;
-    const rememberedName = sessionStorage.getItem("tainan-together-nickname");
+    const rememberedName = sessionStorage.getItem(nicknameStorageKey);
     if (rememberedName) join(rememberedName, inviteCodeFromUrl).catch(() => {
-      sessionStorage.removeItem("tainan-together-nickname");
+      sessionStorage.removeItem(nicknameStorageKey);
     });
   }, []);
 
@@ -122,8 +126,8 @@ export function App() {
     } else {
       setMembers((items) => items.map((member) => member.id === demoTrip.currentMemberId ? { ...member, displayName: nickname, initial: nickname.slice(0, 1) } : member));
     }
-    sessionStorage.setItem("tainan-together-joined", "1");
-    sessionStorage.setItem("tainan-together-nickname", nickname);
+    sessionStorage.setItem(joinedStorageKey, "1");
+    sessionStorage.setItem(nicknameStorageKey, nickname);
     setJoined(true);
   }
 
@@ -143,15 +147,20 @@ export function App() {
     setToast("旅行長度投票已更新");
   }
 
-  function voteProposal(category, proposalId) {
+  function voteProposal(category, proposalId, stance = "proposal") {
     const idsInCategory = proposals.filter((proposal) => proposal.category === category).map((proposal) => proposal.id);
     setProposalVotes((state) => {
       const next = { ...state };
       idsInCategory.forEach((id) => { next[id] = (next[id] || []).filter((memberId) => memberId !== currentMemberId); });
-      next[proposalId] = [...(next[proposalId] || []), currentMemberId];
+      ["no_opinion", "opt_out"].forEach((value) => {
+        const key = preferenceKey(category, value);
+        next[key] = (next[key] || []).filter((memberId) => memberId !== currentMemberId);
+      });
+      const targetKey = stance === "proposal" ? proposalId : preferenceKey(category, stance);
+      next[targetKey] = [...(next[targetKey] || []), currentMemberId];
       return next;
     });
-    if (remoteTripId) saveProposalVote(remoteTripId, category, proposalId).catch(() => setToast("投票同步失敗，請再試一次"));
+    if (remoteTripId) saveProposalVote(remoteTripId, category, proposalId, stance).catch(() => setToast("投票同步失敗，請再試一次"));
     setToast("這一票已記下來");
   }
 
@@ -188,7 +197,7 @@ export function App() {
     setDurationVotes(clone(demoDurationVotes));
     setProposals(clone(demoProposals));
     setProposalVotes(clone(demoProposalVotes));
-    localStorage.removeItem("tainan-together-demo-v2");
+    localStorage.removeItem(demoStorageKey);
     setToast("展示資料已重設");
   }
 

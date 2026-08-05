@@ -41,31 +41,40 @@ create table if not exists public.duration_votes (
 create table if not exists public.proposals (
   id uuid primary key default gen_random_uuid(),
   trip_id uuid not null references public.trips(id) on delete cascade,
+  client_key text not null,
   category text not null check (category in ('breakfast','morning','lunch','afternoon','dinner','nightlife','stay','pass')),
   title text not null check (char_length(title) between 1 and 100),
   description text,
   location text,
   source_label text not null,
   source_url text not null check (source_url ~ '^https://'),
-  references jsonb not null default '[]'::jsonb,
+  source_references jsonb not null default '[]'::jsonb,
   price_twd integer check (price_twd is null or price_twd >= 0),
   price_unit text not null default 'person' check (price_unit in ('person','room','group')),
   capacity integer not null default 1 check (capacity > 0),
   replaces_meal boolean not null default false,
+  linked_proposal_keys jsonb not null default '[]'::jsonb,
+  link_mode text check (link_mode is null or link_mode in ('includes','requires_any')),
+  linked_slot text check (linked_slot is null or linked_slot in ('breakfast','morning','lunch','afternoon','dinner','nightlife','stay')),
+  replaces_categories jsonb not null default '[]'::jsonb,
+  covers_admission boolean not null default false,
   verified_at date,
   created_by uuid not null default auth.uid() references auth.users(id) on delete cascade,
   created_at timestamptz not null default now(),
-  unique (id, trip_id, category)
+  unique (id, trip_id, category),
+  unique (trip_id, client_key)
 );
 
 create table if not exists public.proposal_votes (
   trip_id uuid not null references public.trips(id) on delete cascade,
-  proposal_id uuid not null,
+  proposal_id uuid,
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
   category text not null check (category in ('breakfast','morning','lunch','afternoon','dinner','nightlife','stay','pass')),
+  stance text not null default 'proposal' check (stance in ('proposal','no_opinion','opt_out')),
   updated_at timestamptz not null default now(),
   primary key (trip_id, user_id, category),
-  foreign key (proposal_id, trip_id, category) references public.proposals(id, trip_id, category) on delete cascade
+  foreign key (proposal_id, trip_id, category) references public.proposals(id, trip_id, category) on delete cascade,
+  check ((stance = 'proposal' and proposal_id is not null) or (stance <> 'proposal' and proposal_id is null))
 );
 
 create or replace function public.is_trip_member(p_trip_id uuid)

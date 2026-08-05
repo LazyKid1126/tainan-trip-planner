@@ -1,21 +1,25 @@
 import { categoryMeta } from "../data/demoTrip.js";
 
 const districtCentroids = {
-  中西區: [22.9948, 120.1965],
-  安平區: [23.0003, 120.1668],
-  北區: [23.0119, 120.2067],
-  東區: [22.9888, 120.2245],
-  南區: [22.9619, 120.1884],
-  安南區: [23.0472, 120.1848],
-  仁德區: [22.9487, 120.2516],
-  學甲區: [23.2327, 120.1814],
+  中西區: [22.9948, 120.1965], 安平區: [23.0003, 120.1668], 北區: [23.0119, 120.2067],
+  東區: [22.9888, 120.2245], 南區: [22.9619, 120.1884], 安南區: [23.0472, 120.1848],
+  仁德區: [22.9487, 120.2516], 學甲區: [23.2327, 120.1814],
 };
+const slotOrder = { breakfast: 1, morning: 2, lunch: 3, afternoon: 4, dinner: 5, nightlife: 6, stay: 7 };
+
+export const preferenceKey = (category, stance) => `preference:${category}:${stance}`;
+export const preferenceCount = (votes, category, stance) => votes[preferenceKey(category, stance)]?.length ?? 0;
 
 export function rankProposals(proposals, votes, category) {
-  return proposals
-    .filter((proposal) => proposal.category === category)
+  return proposals.filter((proposal) => proposal.category === category)
     .map((proposal) => ({ ...proposal, voteCount: votes[proposal.id]?.length ?? 0 }))
     .sort((a, b) => b.voteCount - a.voteCount || a.title.localeCompare(b.title, "zh-Hant"));
+}
+
+export function shouldSkipCategory(proposals, votes, category) {
+  const topCount = rankProposals(proposals, votes, category)[0]?.voteCount ?? 0;
+  const optOutCount = preferenceCount(votes, category, "opt_out");
+  return optOutCount > 0 && optOutCount >= topCount;
 }
 
 function districtFor(proposal) {
@@ -42,37 +46,87 @@ export function estimateTransfer(fromProposal, toProposal) {
   return { minutes, distanceKm, label: `約 ${minutes} 分 · ${distanceKm} km` };
 }
 
-function basicItinerary(mode, proposals, votes) {
-  const first = (category) => rankProposals(proposals, votes, category)[0] ?? null;
-  const second = (category) => rankProposals(proposals, votes, category)[1] ?? null;
-  const dayOneCategories = ["morning", "lunch", "afternoon", "dinner", "nightlife"];
-  let dayOne = dayOneCategories.map((category) => ({
+function winningPackage(itinerary, proposals, votes) {
+  if (shouldSkipCategory(proposals, votes, "pass")) return null;
+  const ranked = rankProposals(proposals, votes, "pass").filter((proposal) => proposal.voteCount > 0 && proposal.linkedProposalIds?.length);
+  return ranked.find((proposal) => {
+    if (proposal.linkMode !== "requires_any") return true;
+    return itinerary.some((item) => proposal.linkedProposalIds.includes(item.proposal?.id));
+  }) ?? null;
+}
+
+function applyWinningPackage(items, proposals, votes) {
+  const packageProposal = winningPackage(items, proposals, votes);
+  if (!packageProposal) return items;
+  const linked = packageProposal.linkedProposalIds.map((id) => proposals.find((proposal) => proposal.id === id)).filter(Boolean);
+  if (!linked.length) return items;
+
+  if (packageProposal.linkMode === "requires_any") {
+    return items.map((item) => packageProposal.linkedProposalIds.includes(item.proposal?.id)
+      ? { ...item, bundle: packageProposal }
+      : item);
+  }
+
+  const activity = linked[0];
+  const targetCategory = packageProposal.linkedSlot || activity.category;
+  const replacement = {
     day: 1,
-    category,
-    proposal: first(category),
-    rank: 1,
-    time: categoryMeta[category].slot,
+    category: targetCategory,
+    proposal: activity,
+    rank: rankProposals(proposals, votes, activity.category).findIndex((item) => item.id === activity.id) + 1 || 1,
+    time: categoryMeta[targetCategory].slot,
+    bundle: packageProposal,
+    forcedByBundle: true,
+  };
+  let next = [...items];
+  if (packageProposal.replacesCategories?.length) {
+    next = next.filter((item) => item.day !== 1 || !packageProposal.replacesCategories.includes(item.category));
+    next.push(replacement);
+  } else {
+    const targetIndex = next.findIndex((item) => item.day === 1 && item.category === targetCategory);
+    if (targetIndex >= 0) next[targetIndex] = replacement;
+    else next.push(replacement);
+  }
+  return next.sort((a, b) => a.day - b.day || (slotOrder[a.category] ?? 99) - (slotOrder[b.category] ?? 99));
+}
+
+function addTransferDetails(items) {
+  let previous = null;
+  let previousDay = null;
+  return items.map((item) => {
+    const transfer = previousDay === item.day && previous && item.proposal ? estimateTransfer(previous, item.proposal) : null;
+    if (item.proposal) previous = item.proposal;
+    previousDay = item.day;
+    return {
+      ...item,
+      transfer,
+      reason: item.forcedByBundle ? "套票綁定行程" : item.coversMeal ? "夜市取代晚餐與夜間行程" : item.rank === 1 ? "最高票" : `第 ${item.rank} 名中較順路`,
+    };
+  });
+}
+
+function basicItinerary(mode, proposals, votes) {
+  const pick = (category, rank = 0) => shouldSkipCategory(proposals, votes, category) ? null : rankProposals(proposals, votes, category)[rank] ?? null;
+  let dayOne = ["morning", "lunch", "afternoon", "dinner", "nightlife"].map((category) => ({
+    day: 1, category, proposal: pick(category), rank: 1, time: categoryMeta[category].slot,
   }));
   const nightChoice = dayOne.find((item) => item.category === "nightlife")?.proposal;
   if (nightChoice?.replacesMeal) {
     dayOne = dayOne.filter((item) => item.category !== "dinner").map((item) => item.category === "nightlife" ? { ...item, time: categoryMeta.dinner.slot, coversMeal: true } : item);
   }
-  if (mode === "single") return addTransferDetails(dayOne);
-
-  const stay = { day: 1, category: "stay", proposal: first("stay"), rank: 1, time: categoryMeta.stay.slot };
-  const dayTwoCategories = ["breakfast", "morning", "lunch", "afternoon"];
-  const dayTwo = dayTwoCategories.map((category) => ({
-    day: 2,
-    category,
-    proposal: second(category) ?? first(category),
-    rank: second(category) ? 2 : 1,
-    time: categoryMeta[category].slot,
-  }));
-  return addTransferDetails([...dayOne, stay, ...dayTwo]);
+  if (mode === "overnight") {
+    dayOne.push({ day: 1, category: "stay", proposal: pick("stay"), rank: 1, time: categoryMeta.stay.slot });
+    ["breakfast", "morning", "lunch", "afternoon"].forEach((category) => {
+      const second = pick(category, 1);
+      dayOne.push({ day: 2, category, proposal: second ?? pick(category), rank: second ? 2 : 1, time: categoryMeta[category].slot });
+    });
+  }
+  return addTransferDetails(applyWinningPackage(dayOne, proposals, votes));
 }
 
 function candidateLists(categories, proposals, votes, excludedIds = new Set()) {
   return categories.map((category) => {
+    if (shouldSkipCategory(proposals, votes, category)) return { category, candidates: [] };
     const ranked = rankProposals(proposals, votes, category).map((proposal, index) => ({ ...proposal, rank: index + 1 }));
     const unused = ranked.filter((proposal) => !excludedIds.has(proposal.id));
     return { category, candidates: (unused.length ? unused : ranked).slice(0, 4) };
@@ -81,14 +135,12 @@ function candidateLists(categories, proposals, votes, excludedIds = new Set()) {
 
 function routeScore(route, startProposal = null) {
   const effective = route.some((item) => item.category === "nightlife" && item.proposal?.replacesMeal)
-    ? route.filter((item) => item.category !== "dinner")
-    : route;
+    ? route.filter((item) => item.category !== "dinner") : route;
   let score = 0;
   let previous = startProposal;
   effective.forEach((item) => {
     if (!item.proposal) return;
-    score += item.proposal.voteCount * 55;
-    score -= (item.proposal.rank - 1) * 9;
+    score += item.proposal.voteCount * 55 - (item.proposal.rank - 1) * 9;
     if (previous) score -= estimateTransfer(previous, item.proposal).minutes * 1.8;
     previous = item.proposal;
   });
@@ -98,7 +150,6 @@ function routeScore(route, startProposal = null) {
 function optimizeDay(day, categories, proposals, votes, excludedIds = new Set(), startProposal = null) {
   const lists = candidateLists(categories, proposals, votes, excludedIds);
   let best = { score: Number.NEGATIVE_INFINITY, effective: [] };
-
   function walk(index, route) {
     if (index === lists.length) {
       const result = routeScore(route, startProposal);
@@ -107,46 +158,28 @@ function optimizeDay(day, categories, proposals, votes, excludedIds = new Set(),
     }
     const { category, candidates } = lists[index];
     if (!candidates.length) {
-      walk(index + 1, [...route, { day, category, proposal: null, rank: 0, time: categoryMeta[category].slot }]);
+      walk(index + 1, route);
       return;
     }
     candidates.forEach((proposal) => {
-      const time = category === "nightlife" && proposal.replacesMeal ? categoryMeta.dinner.slot : categoryMeta[category].slot;
-      walk(index + 1, [...route, { day, category, proposal, rank: proposal.rank, time, coversMeal: Boolean(proposal.replacesMeal) }]);
+      const coversMeal = category === "nightlife" && proposal.replacesMeal;
+      walk(index + 1, [...route, { day, category, proposal, rank: proposal.rank, time: coversMeal ? categoryMeta.dinner.slot : categoryMeta[category].slot, coversMeal }]);
     });
   }
-
   walk(0, []);
   return best.effective;
 }
 
-function addTransferDetails(items) {
-  let previousByDay = null;
-  let previousDay = null;
-  return items.map((item) => {
-    const sameDay = previousDay === item.day;
-    const transfer = sameDay && previousByDay && item.proposal ? estimateTransfer(previousByDay, item.proposal) : null;
-    if (item.proposal) previousByDay = item.proposal;
-    previousDay = item.day;
-    return {
-      ...item,
-      transfer,
-      reason: item.coversMeal
-        ? "夜市同時取代晚餐與夜間行程"
-        : item.rank === 1 ? "最高票" : `第 ${item.rank} 名中較順路`,
-    };
-  });
-}
-
 export function buildSmartItinerary(mode, proposals, votes) {
-  const dayOneCategories = ["morning", "lunch", "afternoon", "dinner", "nightlife", ...(mode === "overnight" ? ["stay"] : [])];
-  const dayOne = optimizeDay(1, dayOneCategories, proposals, votes);
-  if (mode === "single") return addTransferDetails(dayOne);
-
-  const usedIds = new Set(dayOne.map((item) => item.proposal?.id).filter(Boolean));
-  const stay = dayOne.find((item) => item.category === "stay")?.proposal ?? null;
-  const dayTwo = optimizeDay(2, ["breakfast", "morning", "lunch", "afternoon"], proposals, votes, usedIds, stay);
-  return addTransferDetails([...dayOne, ...dayTwo]);
+  const categories = ["morning", "lunch", "afternoon", "dinner", "nightlife", ...(mode === "overnight" && !shouldSkipCategory(proposals, votes, "stay") ? ["stay"] : [])];
+  const dayOne = optimizeDay(1, categories, proposals, votes);
+  let items = dayOne;
+  if (mode === "overnight") {
+    const usedIds = new Set(dayOne.map((item) => item.proposal?.id).filter(Boolean));
+    const stay = dayOne.find((item) => item.category === "stay")?.proposal ?? null;
+    items = [...dayOne, ...optimizeDay(2, ["breakfast", "morning", "lunch", "afternoon"], proposals, votes, usedIds, stay)];
+  }
+  return addTransferDetails(applyWinningPackage(items, proposals, votes));
 }
 
 export function buildItinerary(mode, proposals, votes, strategy = "votes") {
@@ -160,6 +193,7 @@ export function summarizeItinerary(itinerary) {
     knownDistanceKm: Math.round(transfers.reduce((sum, transfer) => sum + (transfer.distanceKm ?? 0), 0) * 10) / 10,
     transferCount: transfers.length,
     mealReplaced: itinerary.some((item) => item.coversMeal),
+    bundleCount: itinerary.filter((item) => item.bundle).length,
   };
 }
 
@@ -173,32 +207,25 @@ export function priceForGroup(proposal, memberCount) {
 export function calculateBudget(mode, proposals, votes, memberCount, transportPerPerson, strategy = "votes") {
   const itinerary = buildItinerary(mode, proposals, votes, strategy);
   const itineraryLines = itinerary.filter((item) => item.proposal).map((item) => {
-    const groupTotal = priceForGroup(item.proposal, memberCount);
+    const pricedItem = item.bundle?.coversAdmission ? item.bundle : item.proposal;
+    const groupTotal = priceForGroup(pricedItem, memberCount);
     return {
       id: `${item.day}-${item.proposal.id}`,
       day: item.day,
-      category: item.coversMeal ? "晚餐＋夜間" : categoryMeta[item.category].label,
-      title: item.proposal.title,
-      sourceUrl: item.proposal.sourceUrl,
-      sourceLabel: item.proposal.sourceLabel,
-      priceUnit: item.proposal.priceUnit,
+      category: item.coversMeal ? "晚餐＋夜間" : item.bundle ? `${categoryMeta[item.category].label}＋套票` : categoryMeta[item.category].label,
+      title: item.bundle ? `${item.proposal.title}（${item.bundle.title}）` : item.proposal.title,
+      sourceUrl: pricedItem.sourceUrl,
+      sourceLabel: pricedItem.sourceLabel,
+      priceUnit: pricedItem.priceUnit,
       groupTotal,
       perPerson: groupTotal == null ? null : Math.round(groupTotal / memberCount),
       pending: groupTotal == null,
     };
   });
-
   const transport = {
-    id: "transport-buffer",
-    day: "共用",
-    category: "交通預留",
-    title: "市區交通與移動緩衝",
-    sourceLabel: "小隊估算",
-    sourceUrl: null,
-    priceUnit: "person",
-    groupTotal: transportPerPerson * memberCount,
-    perPerson: transportPerPerson,
-    pending: false,
+    id: "transport-buffer", day: "共用", category: "交通預留", title: "市區交通與移動緩衝",
+    sourceLabel: "小隊估算", sourceUrl: null, priceUnit: "person",
+    groupTotal: transportPerPerson * memberCount, perPerson: transportPerPerson, pending: false,
   };
   const lines = [...itineraryLines, transport];
   const groupTotal = lines.reduce((sum, line) => sum + (line.groupTotal ?? 0), 0);

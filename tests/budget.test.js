@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildItinerary, buildSmartItinerary, calculateBudget, priceForGroup, summarizeItinerary } from "../src/lib/budget.js";
+import { buildItinerary, buildSmartItinerary, calculateBudget, preferenceKey, priceForGroup, summarizeItinerary } from "../src/lib/budget.js";
 
 const proposals = [
   { id: "m1", category: "morning", title: "上午第一", priceTwd: 100, priceUnit: "person", capacity: 1 },
@@ -68,4 +68,31 @@ test("智慧排程可用小幅票差換取明顯較短移動", () => {
   const routeVotes = { m: ["a", "b", "c"], "l-far": ["a", "b", "c"], "l-near": ["a", "b"] };
   const itinerary = buildSmartItinerary("single", routeProposals, routeVotes);
   assert.equal(itinerary.find((item) => item.category === "lunch").proposal.id, "l-near");
+});
+
+test("不安排此類票數最高時略過該分類，無意見不影響名次", () => {
+  const choiceProposals = [{ id: "d1", category: "dinner", title: "晚餐", location: "中西區", priceTwd: 200, priceUnit: "person" }];
+  const choiceVotes = {
+    d1: ["a"],
+    [preferenceKey("dinner", "no_opinion")]: ["b", "c", "d"],
+    [preferenceKey("dinner", "opt_out")]: ["e"],
+  };
+  const itinerary = buildSmartItinerary("single", choiceProposals, choiceVotes);
+  assert.equal(itinerary.some((item) => item.category === "dinner"), false);
+});
+
+test("最高票套票會強制帶入綁定景點並取代單買門票價格", () => {
+  const bundleProposals = [
+    { id: "m", category: "morning", title: "市區上午", location: "中西區", priceTwd: 0, priceUnit: "person" },
+    { id: "a", category: "afternoon", title: "一般下午", location: "中西區", priceTwd: 100, priceUnit: "person" },
+    { id: "wanpi", category: "afternoon", title: "頑皮世界", location: "學甲區", priceTwd: 0, priceUnit: "person" },
+    { id: "ticket", category: "pass", title: "頑皮世界門票", location: "學甲區", priceTwd: 210, priceUnit: "person", linkedProposalIds: ["wanpi"], linkMode: "includes", linkedSlot: "afternoon", coversAdmission: true },
+  ];
+  const bundleVotes = { m: ["a"], a: ["a", "b"], wanpi: [], ticket: ["a", "b", "c"] };
+  const itinerary = buildSmartItinerary("single", bundleProposals, bundleVotes);
+  const afternoon = itinerary.find((item) => item.category === "afternoon");
+  assert.equal(afternoon.proposal.id, "wanpi");
+  assert.equal(afternoon.bundle.id, "ticket");
+  const budget = calculateBudget("single", bundleProposals, bundleVotes, 5, 0, "smart");
+  assert.equal(budget.lines.find((line) => line.title.includes("頑皮世界")).groupTotal, 1050);
 });
