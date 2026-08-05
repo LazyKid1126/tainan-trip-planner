@@ -31,7 +31,7 @@ export function JoinGate({ inviteCode, onJoin }) {
           </label>
           <label>
             你的暱稱
-            <input value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="例如：小安" maxLength={20} autoFocus />
+            <input value={nickname} onChange={(event) => setNickname(event.target.value)} placeholder="輸入你想顯示的暱稱" maxLength={20} autoFocus />
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="primary-button full-button" type="submit" disabled={pending || !nickname.trim() || code.trim().toUpperCase() !== inviteCode}>
