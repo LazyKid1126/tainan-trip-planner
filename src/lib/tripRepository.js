@@ -27,7 +27,13 @@ export async function ensureAnonymousSession() {
   const client = assertClient();
   const { data: existing, error: sessionError } = await client.auth.getSession();
   throwIfError(sessionError);
-  if (existing.session) return existing.session;
+  if (existing.session) {
+    const { data: currentUser, error: userError } = await client.auth.getUser();
+    if (!userError && currentUser.user) return existing.session;
+    if (userError && ![400, 401, 403].includes(userError.status)) throw userError;
+    const { error: signOutError } = await client.auth.signOut({ scope: "local" });
+    throwIfError(signOutError);
+  }
   const { data, error } = await client.auth.signInAnonymously();
   throwIfError(error);
   return data.session;
