@@ -53,6 +53,13 @@ export async function joinTrip(inviteCode, displayName) {
   return data;
 }
 
+export async function removeInactiveMember(tripId, userId) {
+  const client = assertClient();
+  const { data, error } = await client.rpc("remove_inactive_member", { p_trip_id: tripId, p_user_id: userId });
+  throwIfError(error);
+  return data;
+}
+
 export async function createTripAndSeed(trip, displayName, proposals) {
   const client = assertClient();
   const { data: tripId, error } = await client.rpc("create_trip", {
@@ -146,6 +153,7 @@ export async function loadTrip(tripId) {
       endDate: trip.end_date,
       budgetCap: trip.budget_cap,
       transportPerPerson: trip.transport_per_person,
+      createdBy: trip.created_by,
     },
     dates,
     members: membersResult.data.map((member, index) => ({ id: member.user_id, displayName: member.display_name, initial: member.display_name.slice(0, 1), color: ["red", "blue", "gold", "green", "ink"][index % 5] })),

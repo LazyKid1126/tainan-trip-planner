@@ -23,6 +23,7 @@ import {
   joinTrip,
   leaveAnonymousSession,
   loadTrip,
+  removeInactiveMember,
   saveAvailability,
   saveDurationVote,
   saveProposalVote,
@@ -67,6 +68,7 @@ export function App() {
   const [density, setDensity] = useState("journal");
   const [tweaksOpen, setTweaksOpen] = useState(false);
   const [toast, setToast] = useState("");
+  const [removingMemberId, setRemovingMemberId] = useState(null);
 
   useEffect(() => {
     if (isSupabaseConfigured) return;
@@ -192,6 +194,20 @@ export function App() {
     }
   }
 
+  async function removeMember(member) {
+    if (!remoteTripId || !window.confirm(`確定要移除「${member.displayName}」嗎？只有尚未勾選任何可行日期的成員可以移除。`)) return;
+    setRemovingMemberId(member.id);
+    try {
+      await removeInactiveMember(remoteTripId, member.id);
+      applySnapshot(await loadTrip(remoteTripId));
+      setToast(`${member.displayName} 已從這趟旅行移除`);
+    } catch {
+      setToast("無法移除：只有建立者能移除尚未選日期的成員");
+    } finally {
+      setRemovingMemberId(null);
+    }
+  }
+
   async function leaveTrip() {
     try {
       if (isSupabaseConfigured) await leaveAnonymousSession();
@@ -240,7 +256,7 @@ export function App() {
           <div className="intro-note"><span className="note-index">01</span><p>單日來回看最高票；兩天一夜會加入住宿，並把早餐、上午、午餐、下午的次高票補進第二天。</p></div>
         </section>
 
-        {activeTab === "dates" && <div className="page-stack"><AvailabilityBoard dates={dates} members={members} availability={availability} currentMemberId={currentMemberId} onToggle={toggleAvailability} /><DurationPlanner mode={mode} votes={durationVotes} currentMemberId={currentMemberId} onModeChange={setMode} onVote={voteDuration} /></div>}
+        {activeTab === "dates" && <div className="page-stack"><AvailabilityBoard dates={dates} members={members} availability={availability} currentMemberId={currentMemberId} onToggle={toggleAvailability} canRemoveMembers={activeTrip.createdBy === currentMemberId} removingMemberId={removingMemberId} onRemoveMember={removeMember} /><DurationPlanner mode={mode} votes={durationVotes} currentMemberId={currentMemberId} onModeChange={setMode} onVote={voteDuration} /></div>}
         {activeTab === "itinerary" && <div className="page-stack"><DurationPlanner mode={mode} votes={durationVotes} currentMemberId={currentMemberId} onModeChange={setMode} onVote={voteDuration} /><ItineraryPreview mode={mode} proposals={proposals} votes={proposalVotes} strategy={planStrategy} onStrategyChange={setPlanStrategy} /></div>}
         {activeTab === "votes" && <VotingBoard proposals={proposals} votes={proposalVotes} currentMemberId={currentMemberId} onVote={voteProposal} onAddProposal={addProposal} />}
         {activeTab === "budget" && <BudgetBreakdown mode={mode} proposals={proposals} votes={proposalVotes} memberCount={members.length} transportPerPerson={activeTrip.transportPerPerson} budgetCap={activeTrip.budgetCap} strategy={planStrategy} />}

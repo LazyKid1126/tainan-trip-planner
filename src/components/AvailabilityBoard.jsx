@@ -1,6 +1,7 @@
-export function AvailabilityBoard({ dates, members, availability, currentMemberId, onToggle }) {
+export function AvailabilityBoard({ dates, members, availability, currentMemberId, onToggle, canRemoveMembers = false, removingMemberId, onRemoveMember }) {
   const scores = dates.map((_, index) => members.reduce((sum, member) => sum + (availability[member.id]?.[index] ? 1 : 0), 0));
   const best = Math.max(...scores);
+  const inactiveMembers = members.filter((member) => member.id !== currentMemberId && !availability[member.id]?.some(Boolean));
 
   return (
     <section className="paper-panel section-panel" aria-labelledby="availability-title">
@@ -24,7 +25,7 @@ export function AvailabilityBoard({ dates, members, availability, currentMemberI
           <div className={`date-row ${member.id === currentMemberId ? "is-you" : ""}`} role="row" key={member.id}>
             <div className="person-cell" role="rowheader">
               <span className={`avatar ${member.color}`}>{member.initial}</span>
-              <span>{member.displayName}{member.id === currentMemberId && <small>（你）</small>}</span>
+              <span>{member.displayName}{member.id === currentMemberId && <small>（你）</small>}{!availability[member.id]?.some(Boolean) && <small>尚未選日期</small>}</span>
             </div>
             {dates.map((date, index) => {
               const isAvailable = Boolean(availability[member.id]?.[index]);
@@ -44,6 +45,18 @@ export function AvailabilityBoard({ dates, members, availability, currentMemberI
           </div>
         ))}
       </div>
+      {canRemoveMembers && inactiveMembers.length > 0 && (
+        <div className="inactive-members-panel">
+          <div><strong>尚未填可行日期</strong><span>建立者可以移除沒有勾選任何日期的重複或未參加成員。</span></div>
+          <div className="inactive-member-actions">
+            {inactiveMembers.map((member) => (
+              <button disabled={removingMemberId === member.id} onClick={() => onRemoveMember(member)} type="button" key={member.id}>
+                {removingMemberId === member.id ? "移除中…" : `移除 ${member.displayName}`}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
       <div className="consensus-strip">
         <span className="status-dot" />
         <span>目前最適合</span>

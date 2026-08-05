@@ -83,6 +83,15 @@ main { width: min(1180px, 90vw); margin: 0 auto; padding: 58px 0 90px; }
 .availability-cell.available { color: white; background: var(--green); }
 .date-row.is-you .availability-cell { cursor: pointer; }
 .date-row.is-you .availability-cell:hover { outline: 3px solid rgba(164,61,50,.25); outline-offset: -3px; }
+.person-cell > span:last-child { display: grid; gap: 2px; }
+.person-cell > span:last-child small { display: block; }
+.inactive-members-panel { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin-top: 14px; padding: 13px 15px; border: 1px dashed #c8bda8; background: rgba(255,255,255,.38); }
+.inactive-members-panel > div:first-child { display: grid; gap: 3px; }
+.inactive-members-panel span { color: var(--muted); font-size: 11px; }
+.inactive-member-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.inactive-member-actions button { border: 1px solid var(--red); border-radius: 3px; padding: 7px 10px; color: var(--red); background: transparent; cursor: pointer; font-weight: 700; }
+.inactive-member-actions button:hover { color: white; background: var(--red); }
+.inactive-member-actions button:disabled { opacity: .5; cursor: wait; }
 .consensus-strip { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 18px; padding: 14px 17px; color: #e9efe7; background: var(--ink); }
 .consensus-strip strong { color: #efd49b; }
 .consensus-strip span:last-child { margin-left: auto; color: #aaa; font-size: 12px; }
@@ -225,6 +234,8 @@ footer button { border: 0; border-bottom: 1px solid currentColor; padding: 0; co
   .section-panel, .duration-panel, .density-airy .section-panel, .density-airy .duration-panel { padding: 19px; }
   .section-heading { display: block; margin-bottom: 20px; }.section-heading .helper-chip, .section-heading .draft-tag, .section-heading .text-button { display: inline-block; margin-top: 12px; }
   .date-row { grid-template-columns: 104px repeat(6, 66px); min-width: 500px; }.person-cell { padding: 8px; }.avatar { flex-basis: 27px; width: 27px; height: 27px; }
+  .inactive-members-panel { align-items: flex-start; flex-direction: column; }
+  .inactive-member-actions { justify-content: flex-start; }
   .consensus-strip span:last-child { width: 100%; margin-left: 18px; }
   .duration-tabs { grid-template-columns: 1fr; }.duration-tabs button { min-height: 90px; }
   .strategy-switch { grid-template-columns: 1fr; }.route-summary { grid-template-columns: 1fr 1fr 1fr; }.route-summary > div { padding: 11px 9px; }.route-summary strong { font-size: 13px; }

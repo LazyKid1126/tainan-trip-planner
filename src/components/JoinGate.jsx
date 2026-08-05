@@ -23,7 +23,7 @@ export function JoinGate({ inviteCode, onJoin }) {
         <span className="seal">南</span>
         <p className="eyebrow">TAINAN TOGETHER</p>
         <h1>加入台南小隊旅行</h1>
-        <p className="join-copy">不用註冊帳號。輸入邀請碼和暱稱，就能開始圈日期、投行程與看預算。</p>
+        <p className="join-copy">不用註冊帳號。輸入邀請碼和暱稱，就能開始圈日期、投行程與看預算；再次使用同一暱稱會接回原本的投票。</p>
         <form onSubmit={submit}>
           <label>
             旅行邀請碼
