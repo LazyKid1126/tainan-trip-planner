@@ -23,10 +23,6 @@ export const demoTrip = {
 
 export const demoMembers = [
   { id: "you", displayName: "你", initial: "你", color: "red" },
-  { id: "zhe", displayName: "阿澤", initial: "澤", color: "blue" },
-  { id: "an", displayName: "小安", initial: "安", color: "gold" },
-  { id: "mina", displayName: "Mina", initial: "M", color: "green" },
-  { id: "qing", displayName: "子晴", initial: "晴", color: "ink" },
 ];
 
 export const demoDates = [
@@ -40,15 +36,11 @@ export const demoDates = [
 
 export const demoAvailability = {
   you: [1, 1, 1, 1, 0, 0],
-  zhe: [0, 1, 1, 1, 0, 0],
-  an: [1, 1, 1, 1, 1, 0],
-  mina: [0, 1, 1, 1, 0, 0],
-  qing: [1, 1, 1, 0, 1, 1],
 };
 
 export const demoDurationVotes = {
-  single: ["zhe", "qing"],
-  overnight: ["you", "an", "mina"],
+  single: [],
+  overnight: ["you"],
 };
 
 export const demoProposals = [
@@ -315,6 +307,9 @@ export const demoProposals = [
     priceTwd: null,
     priceUnit: "person",
     capacity: 1,
+    linkedProposalIds: ["morning-anping-fort", "morning-sicao", "afternoon-ten-drum"],
+    linkMode: "requires_any",
+    coversAdmission: true,
     verifiedAt: "2026-08-04",
   },
   {
@@ -328,6 +323,10 @@ export const demoProposals = [
     priceTwd: 197,
     priceUnit: "person",
     capacity: 1,
+    linkedProposalIds: ["nightlife-anping-cruise"],
+    linkMode: "includes",
+    linkedSlot: "nightlife",
+    coversAdmission: true,
     verifiedAt: "2026-08-04",
   },
   {
@@ -660,6 +659,19 @@ export const demoProposals = [
     verifiedAt: "2026-08-05",
   },
   {
+    id: "morning-klook-day-tour",
+    category: "morning",
+    title: "Klook 台南經典景點一日遊",
+    location: "台南多區",
+    description: "奇美、四草、安平與藍晒圖的整日方案；選到此項時會占用上午與下午。",
+    sourceLabel: "Klook 一日遊",
+    sourceUrl: "https://www.klook.com/zh-TW/activity/13617-tainan-classic-attractions-day-tour-tainan/",
+    priceTwd: 0,
+    priceUnit: "person",
+    capacity: 1,
+    verifiedAt: "2026-08-05",
+  },
+  {
     id: "pass-klook-day-tour",
     category: "pass",
     title: "奇美、四草、安平與藍晒圖一日遊",
@@ -668,6 +680,24 @@ export const demoProposals = [
     sourceLabel: "Klook 一日遊",
     sourceUrl: "https://www.klook.com/zh-TW/activity/13617-tainan-classic-attractions-day-tour-tainan/",
     priceTwd: 500,
+    priceUnit: "person",
+    capacity: 1,
+    linkedProposalIds: ["morning-klook-day-tour"],
+    linkMode: "includes",
+    linkedSlot: "morning",
+    replacesCategories: ["morning", "afternoon"],
+    coversAdmission: true,
+    verifiedAt: "2026-08-05",
+  },
+  {
+    id: "afternoon-wanpi-world",
+    category: "afternoon",
+    title: "頑皮世界野生動物園",
+    location: "學甲區",
+    description: "位置離台南市區較遠，智慧排程會把門票與動物園行程綁在一起並顯示較長移動時間。",
+    sourceLabel: "Klook 頑皮世界",
+    sourceUrl: "https://www.klook.com/zh-TW/activity/76573-wanpi-world-zoo-animal/",
+    priceTwd: 0,
     priceUnit: "person",
     capacity: 1,
     verifiedAt: "2026-08-05",
@@ -683,25 +713,29 @@ export const demoProposals = [
     priceTwd: 210,
     priceUnit: "person",
     capacity: 1,
+    linkedProposalIds: ["afternoon-wanpi-world"],
+    linkMode: "includes",
+    linkedSlot: "afternoon",
+    coversAdmission: true,
     verifiedAt: "2026-08-05",
+  },
+  {
+    id: "pass-chimei-egypt",
+    category: "pass",
+    title: "奇美博物館門票／古埃及展方案",
+    location: "仁德區",
+    description: "此票券只能搭配奇美博物館行程；展覽票種與價格請以 Klook 結帳頁為準。",
+    sourceLabel: "Klook 奇美博物館",
+    sourceUrl: "https://www.klook.com/zh-TW/activity/8875-chimei-museum-permanent-exhibition-ticket-tainan/",
+    priceTwd: null,
+    priceUnit: "person",
+    capacity: 1,
+    linkedProposalIds: ["afternoon-chimei"],
+    linkMode: "includes",
+    linkedSlot: "afternoon",
+    coversAdmission: true,
+    verifiedAt: "2026-08-06",
   },
 ];
 
-export const demoProposalVotes = {
-  "morning-anping-fort": ["you", "zhe", "an", "mina"],
-  "morning-anping-tree-house": ["qing"],
-  "afternoon-art-museum": ["you", "an", "mina"],
-  "afternoon-chimei": ["zhe", "qing"],
-  "breakfast-beef-soup": ["you", "zhe", "an"],
-  "breakfast-salty-congee": ["mina", "qing"],
-  "lunch-guohua": ["you", "an", "mina", "qing"],
-  "lunch-danzai": ["zhe"],
-  "dinner-night-market": ["you", "zhe", "an", "qing"],
-  "dinner-tainan-dishes": ["mina", "qing"],
-  "nightlife-shennong": ["you", "zhe", "an"],
-  "nightlife-dessert": ["mina", "qing"],
-  "stay-anping-156": ["you", "an", "mina"],
-  "stay-baocheng": ["zhe", "qing"],
-  "pass-klook": ["you", "an", "qing"],
-  "pass-canal": ["zhe", "mina"],
-};
+export const demoProposalVotes = {};

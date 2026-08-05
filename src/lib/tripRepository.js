@@ -56,17 +56,23 @@ export async function createTripAndSeed(trip, displayName, proposals) {
   throwIfError(error);
   const rows = proposals.map((proposal) => ({
     trip_id: tripId,
+    client_key: proposal.id,
     category: proposal.category,
     title: proposal.title,
     description: proposal.description,
     location: proposal.location,
     source_label: proposal.sourceLabel,
     source_url: proposal.sourceUrl,
-    references: proposal.references || [],
+    source_references: proposal.references || [],
     price_twd: proposal.priceTwd,
     price_unit: proposal.priceUnit,
     capacity: proposal.capacity,
     replaces_meal: Boolean(proposal.replacesMeal),
+    linked_proposal_keys: proposal.linkedProposalIds || [],
+    link_mode: proposal.linkMode || null,
+    linked_slot: proposal.linkedSlot || null,
+    replaces_categories: proposal.replacesCategories || [],
+    covers_admission: Boolean(proposal.coversAdmission),
     verified_at: proposal.verifiedAt,
   }));
   const { error: seedError } = await client.from("proposals").insert(rows);
@@ -91,6 +97,7 @@ export async function loadTrip(tripId) {
   const availability = Object.fromEntries(membersResult.data.map((member) => [member.user_id, dates.map((date) => Number(availabilityResult.data.some((row) => row.user_id === member.user_id && row.date === date.iso && row.available)))]));
   const durationVotes = { single: [], overnight: [] };
   durationResult.data.forEach((row) => durationVotes[row.mode].push(row.user_id));
+  const keyToId = Object.fromEntries(proposalsResult.data.map((proposal) => [proposal.client_key, proposal.id]));
   const proposals = proposalsResult.data.map((proposal) => ({
     id: proposal.id,
     category: proposal.category,
@@ -99,15 +106,24 @@ export async function loadTrip(tripId) {
     location: proposal.location || "",
     sourceLabel: proposal.source_label,
     sourceUrl: proposal.source_url,
-    references: proposal.references || [],
+    references: proposal.source_references || [],
     priceTwd: proposal.price_twd,
     priceUnit: proposal.price_unit,
     capacity: proposal.capacity,
     replacesMeal: Boolean(proposal.replaces_meal),
+    linkedProposalIds: (proposal.linked_proposal_keys || []).map((key) => keyToId[key]).filter(Boolean),
+    linkMode: proposal.link_mode,
+    linkedSlot: proposal.linked_slot,
+    replacesCategories: proposal.replaces_categories || [],
+    coversAdmission: Boolean(proposal.covers_admission),
     verifiedAt: proposal.verified_at,
   }));
   const proposalVotes = Object.fromEntries(proposals.map((proposal) => [proposal.id, []]));
-  votesResult.data.forEach((row) => { if (proposalVotes[row.proposal_id]) proposalVotes[row.proposal_id].push(row.user_id); });
+  votesResult.data.forEach((row) => {
+    const key = row.stance === "proposal" ? row.proposal_id : `preference:${row.category}:${row.stance}`;
+    if (!proposalVotes[key]) proposalVotes[key] = [];
+    proposalVotes[key].push(row.user_id);
+  });
 
   return {
     trip: {
@@ -140,9 +156,9 @@ export async function saveDurationVote(tripId, mode) {
   throwIfError(error);
 }
 
-export async function saveProposalVote(tripId, category, proposalId) {
+export async function saveProposalVote(tripId, category, proposalId, stance = "proposal") {
   const client = assertClient();
-  const { error } = await client.from("proposal_votes").upsert({ trip_id: tripId, category, proposal_id: proposalId }, { onConflict: "trip_id,user_id,category" });
+  const { error } = await client.from("proposal_votes").upsert({ trip_id: tripId, category, proposal_id: stance === "proposal" ? proposalId : null, stance }, { onConflict: "trip_id,user_id,category" });
   throwIfError(error);
 }
 
@@ -150,16 +166,23 @@ export async function insertProposal(tripId, proposal) {
   const client = assertClient();
   const { data, error } = await client.from("proposals").insert({
     trip_id: tripId,
+    client_key: proposal.id,
     category: proposal.category,
     title: proposal.title,
     description: proposal.description,
     location: proposal.location,
     source_label: proposal.sourceLabel,
     source_url: proposal.sourceUrl,
+    source_references: proposal.references || [],
     price_twd: proposal.priceTwd,
     price_unit: proposal.priceUnit,
     capacity: proposal.capacity,
     replaces_meal: Boolean(proposal.replacesMeal),
+    linked_proposal_keys: proposal.linkedProposalIds || [],
+    link_mode: proposal.linkMode || null,
+    linked_slot: proposal.linkedSlot || null,
+    replaces_categories: proposal.replacesCategories || [],
+    covers_admission: Boolean(proposal.coversAdmission),
     verified_at: proposal.verifiedAt,
   }).select("id").single();
   throwIfError(error);

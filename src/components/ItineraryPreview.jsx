@@ -21,7 +21,7 @@ export function ItineraryPreview({ mode, proposals, votes, strategy, onStrategyC
           <div><span>預估移動</span><strong>{summary.transferMinutes} 分鐘</strong></div>
           <div><span>已知區間</span><strong>{summary.knownDistanceKm} km</strong></div>
           <div><span>跨點移動</span><strong>{summary.transferCount} 次</strong></div>
-          {summary.mealReplaced && <p>夜市已合併「晚餐＋晚上」，沒有重複排晚餐。</p>}
+          {(summary.mealReplaced || summary.bundleCount > 0) && <p>{[summary.mealReplaced && "夜市已合併晚餐＋晚上", summary.bundleCount > 0 && `${summary.bundleCount} 個行程已與套票綁定`].filter(Boolean).join("；")}。</p>}
         </div>
       )}
       <div className="itinerary-days">
@@ -36,7 +36,7 @@ export function ItineraryPreview({ mode, proposals, votes, strategy, onStrategyC
                   <div>
                     {item.transfer && <span className="transfer-note">前一站 → {item.transfer.label}</span>}
                     <p>{item.coversMeal ? "晚餐＋夜市" : categoryMeta[item.category].shortLabel}<em className={item.rank === 1 ? "winner" : ""}>{item.reason}</em></p>
-                    {item.proposal ? <><a href={item.proposal.sourceUrl} target="_blank" rel="noreferrer noopener">{item.proposal.title} ↗</a><small>{item.proposal.location} · {formatTwd(item.proposal.priceTwd)}</small></> : <strong>尚待提案</strong>}
+                    {item.proposal ? <><a href={item.proposal.sourceUrl} target="_blank" rel="noreferrer noopener">{item.proposal.title} ↗</a><small>{item.proposal.location} · {formatTwd(item.proposal.priceTwd)}</small>{item.bundle && <a className="bundle-link" href={item.bundle.sourceUrl} target="_blank" rel="noreferrer noopener">套票：{item.bundle.title} · {formatTwd(item.bundle.priceTwd)} ↗</a>}</> : <strong>尚待提案</strong>}
                   </div>
                 </li>
               ))}
